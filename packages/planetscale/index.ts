@@ -9,18 +9,25 @@ import {
   router,
   secrets,
   string,
+  toolAnnotations,
   withApprovals,
 } from "apps";
+import { mcpHealth, mcpRouter } from "apps/mcp";
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
 import { options } from "./openapi.js";
 
+const mcpUrl = "https://mcp.pscale.dev/mcp/planetscale";
+const mcpHeaders = (account: { fields: { access_token: string } }) => ({
+  Authorization: `Bearer ${account.fields.access_token}`,
+});
 
 const planetscale = defineProvider({
   name: "PlanetScale",
-  hosts: ["api.planetscale.com", "app.planetscale.com", "auth.planetscale.com"],
+  hosts: ["api.planetscale.com", "app.planetscale.com", "auth.planetscale.com", "mcp.pscale.dev"],
   auth: {
+    mcp: oauth2({ discover: mcpUrl }),
     token: secrets({
       label: "Service token",
       fields: object({
@@ -62,7 +69,9 @@ const planetscale = defineProvider({
       ],
     }),
   },
-  async health({ account, fetch, signal }) {
+  async health(check) {
+    const { account, fetch, signal } = check;
+    if (account.method === "mcp") return mcpHealth(check, { url: mcpUrl, headers: mcpHeaders(account) });
     const authorization =
       account.method === "oauth2" ? `Bearer ${account.fields.access_token}` : account.fields.token;
     const response = await fetch("https://api.planetscale.com/v1/organizations?per_page=1", {
@@ -81,22 +90,36 @@ const planetscale = defineProvider({
 
 export default defineApp(
   { user: { accounts: { planetscale: planetscale.many() } }, icons },
-  async ({ user, cache, fetch, signal }) => ({
-    tools: router(
-      await accountRouter(
-        user?.accounts.planetscale ?? [],
-        (account) =>
-          withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-            tool.kind === "mutation" ? always() : undefined,
+  async ({ user, cache, fetch, signal }) => {
+    const accounts = user?.accounts.planetscale ?? [];
+    return {
+      tools: router(
+        {
+          mcp: await accountRouter(
+            accounts.filter((account) => account.method === "mcp"),
+            async (account) =>
+              withApprovals(
+                await mcpRouter({ url: mcpUrl, account, headers: mcpHeaders(account), cache, signal }),
+                (tool) => (toolAnnotations(tool)?.readOnlyHint === true ? undefined : always()),
+              ),
+            { signal },
           ),
-        { signal },
+          api: await accountRouter(
+            accounts.filter((account) => account.method !== "mcp"),
+            (account) =>
+              withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
+                tool.kind === "mutation" ? always() : undefined,
+              ),
+            { signal },
+          ),
+        },
+        {
+          title: "PlanetScale",
+          description:
+            "Run SQL, inspect schemas and search documentation through PlanetScale MCP. Manage databases, branches, deploy requests and backups through the REST API.",
+          icons,
+        },
       ),
-      {
-        title: "PlanetScale",
-        description:
-          "PlanetScale organizations, databases, branches, deploy requests, backups, passwords, workflows and Insights.",
-        icons,
-      },
-    ),
-  }),
+    };
+  },
 );

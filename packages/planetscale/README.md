@@ -1,16 +1,19 @@
 # PlanetScale
 
-Organizations, databases, branches, deploy requests, backups, passwords, workflows, traffic budgets and Insights across PlanetScale's MySQL (Vitess) and Postgres products.
+Run SQL, inspect branch schemas, search documentation and investigate query performance through PlanetScale’s [hosted MCP server](https://mcp.pscale.dev/mcp/planetscale). Manage organizations, databases, branches, deploy requests, backups, passwords and workflows through the [REST API](https://planetscale.com/docs/openapi.yaml).
 
-**Interface:** PlanetScale's official OpenAPI document, https://planetscale.com/docs/openapi.yaml (API base `https://api.planetscale.com/v1`). 304 tools, 150 of them mutations (each requires approval), none skipped. PlanetScale also hosts MCP servers (`https://mcp.pscale.dev/mcp/planetscale`, OAuth); they are not mounted because the REST API is a superset.
+## Connect an account
 
-**Auth**
+- **Sign in with PlanetScale (mcp.pscale.dev)** opens PlanetScale’s consent screen. Executor registers the client automatically. Choose the organizations and permissions you want to grant.
+- **Service token** enables REST tools. Create a token under Organization settings → Service tokens, grant the necessary permissions and enter `SERVICE_TOKEN_ID:SERVICE_TOKEN` as one value.
+- **Sign in with PlanetScale (api.planetscale.com)** enables REST tools. If prompted for a client, create an OAuth application under Organization settings → OAuth applications and register the redirect URI Executor displays. The requested scopes cover databases, branches, deploy requests, backups and workflows. They exclude deleting the organization, SSO, invoices and payment methods.
 
-- Service token (`token`): create one under Organization settings > Service tokens in the PlanetScale dashboard, grant it the database/organization permissions you need, then paste `SERVICE_TOKEN_ID:SERVICE_TOKEN` as a single value. It is sent verbatim as the `Authorization` header, as PlanetScale requires.
-- OAuth (`oauth2`): PlanetScale OAuth applications are created in the organization's settings (OAuth applications). Register the redirect URI Executor shows on the connect page. Endpoints come from `https://api.planetscale.com/.well-known/oauth-authorization-server`. Requested scopes cover reads and writes for databases, branches, deploy requests, backups, passwords and workflows; they exclude deleting the organization, SSO, invoices and payment methods.
+Connect both an MCP account and an API account to use both tool groups.
 
-**Known gaps**
+If you update an existing installation, reconnect your account if prompted. REST tools now appear under `api`. For example, change `tools.planetscale.regions.listPublicRegions` to `tools.planetscale.api.regions.listPublicRegions` in saved calls.
 
-- The document declares only `oauth2` globally, so the global security is removed and a fallback accepting OAuth or a service token is declared.
-- The health check only verifies credentials by listing organizations; it does not identify the user.
-- Service tokens only work for the permissions they were granted.
+## Permissions and limits
+
+Executor asks for approval before every REST mutation. MCP tools require approval unless the server explicitly marks them read-only. PlanetScale controls query access. Insights Agent runs are billable and can open pull requests.
+
+The MCP health check lists tools. The API health check lists organizations and requires access to at least one. The REST integration skips OAuth application and service token management operations that require the separate `service_token` security scheme.
