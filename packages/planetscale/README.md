@@ -1,19 +1,22 @@
 # PlanetScale
 
-Run SQL, inspect branch schemas, search documentation and investigate query performance through PlanetScale’s [hosted MCP server](https://mcp.pscale.dev/mcp/planetscale). Manage organizations, databases, branches, deploy requests, backups, passwords and workflows through the [REST API](https://planetscale.com/docs/openapi.yaml).
+Run SQL, inspect branch schemas, search documentation and investigate query performance through PlanetScale's hosted MCP server, mounted under `mcp`. Manage organizations, databases, branches, deploy requests, backups, passwords and workflows through the REST API, mounted under `api`.
 
-## Connect an account
+**Interface:** PlanetScale's official remote MCP server at https://mcp.pscale.dev/mcp/planetscale (docs at https://planetscale.com/docs/mcp-server), and its official OpenAPI document, https://planetscale.com/docs/openapi.yaml (API base `https://api.planetscale.com/v1`). MCP tools are listed live; every tool without `readOnlyHint` asks for approval. Every REST mutation asks for approval.
 
-- **Sign in with PlanetScale (mcp.pscale.dev)** opens PlanetScale’s consent screen. Executor registers the client automatically. Choose the organizations and permissions you want to grant.
-- **Service token** enables REST tools. Create a token under Organization settings → Service tokens, grant the necessary permissions and enter `SERVICE_TOKEN_ID:SERVICE_TOKEN` as one value.
-- **Sign in with PlanetScale (api.planetscale.com)** enables REST tools. If prompted for a client, create an OAuth application under Organization settings → OAuth applications and register the redirect URI Executor displays. The requested scopes cover databases, branches, deploy requests, backups and workflows. They exclude deleting the organization, SSO, invoices and payment methods.
+## Auth
 
-Connect both an MCP account and an API account to use both tool groups.
+- **OAuth** (`oauth2`): PlanetScale's authorization server, discovered from the MCP server's protected-resource metadata. It supports dynamic client registration and Client ID Metadata Documents, so no OAuth application has to be created. The server advertises no scopes, so none are requested: you choose the organizations and permissions on PlanetScale's consent screen. PlanetScale's access tokens are not bound to one server, so OAuth accounts get both the `mcp` and `api` tools. Health check: connects to the MCP server and lists its tools.
+- **Service token** (`token`): create one under Organization settings > Service tokens in the PlanetScale dashboard, grant it the database and organization permissions you need, then paste `SERVICE_TOKEN_ID:SERVICE_TOKEN` as a single value. It is sent verbatim as the `Authorization` header. Service-token accounts get the `api` tools only. Health check: lists organizations, and fails when the token can access none.
 
-If you update an existing installation, reconnect your account if prompted. REST tools now appear under `api`. For example, change `tools.planetscale.regions.listPublicRegions` to `tools.planetscale.api.regions.listPublicRegions` in saved calls.
+The earlier OAuth method needed an OAuth application created in the organization's settings and requested a fixed list of scopes. Accounts connected with it may need to reconnect.
 
-## Permissions and limits
+REST tools moved under `api` when the MCP server was added: `tools.planetscale.regions.listPublicRegions` is now `tools.planetscale.api.regions.listPublicRegions`. Update saved calls.
 
-Executor asks for approval before every REST mutation. MCP tools require approval unless the server explicitly marks them read-only. PlanetScale controls query access. Insights Agent runs are billable and can open pull requests.
+## Known gaps
 
-The MCP health check lists tools. The API health check lists organizations and requires access to at least one. The REST integration skips OAuth application and service token management operations that require the separate `service_token` security scheme.
+- Only unauthenticated probing of the MCP server was done (401 with valid OAuth metadata); signing in from Executor and the server's tool list are unverified.
+- Each tool fails when the account lacks the permission for that call. An OAuth account has the permissions granted on the consent screen; a service token has the permissions it was given.
+- SQL through the MCP server also depends on the organization's MCP query access setting.
+- Service tokens cannot reach the MCP server from this app. The server takes the token secret alone as a bearer token, and this app stores the combined `SERVICE_TOKEN_ID:SERVICE_TOKEN` value the REST API takes.
+- Insights Agent runs started through the MCP server are billed to the organization and can open pull requests.
