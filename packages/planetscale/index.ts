@@ -27,6 +27,7 @@ const planetscale = defineProvider({
   name: "PlanetScale",
   hosts: ["api.planetscale.com", "app.planetscale.com", "auth.planetscale.com", "mcp.pscale.dev"],
   auth: {
+    oauth2: oauth2({ discover: mcpUrl }),
     token: secrets({
       label: "Service token",
       fields: object({
@@ -34,7 +35,6 @@ const planetscale = defineProvider({
         token: string({ minLength: 3 }),
       }),
     }),
-    oauth2: oauth2({ discover: mcpUrl }),
   },
   async health(check) {
     const { account, fetch, signal } = check;
