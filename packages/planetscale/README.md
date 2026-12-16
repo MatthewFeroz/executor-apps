@@ -15,7 +15,6 @@ REST tools moved under `api` when the MCP server was added: `tools.planetscale.r
 
 ## Known gaps
 
-- Only unauthenticated probing of the MCP server was done (401 with valid OAuth metadata); signing in from Executor and the server's tool list are unverified.
 - No scopes are requested, so an OAuth account holds whatever is granted on PlanetScale's consent screen, which can include billing and organization administration. Mutations still ask for approval.
 - Each tool fails when the account lacks the permission for that call. A service token has the permissions it was given.
 - SQL through the MCP server also depends on the organization's MCP query access setting, which applies when the account is authorized.
